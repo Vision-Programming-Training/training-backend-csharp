@@ -12,4 +12,7 @@ public interface IPricingService
 
     /// <summary>明細とクーポンから、税込・円未満四捨五入の合計金額を求める</summary>
     decimal CalculateTotal(IEnumerable<OrderItem> items, Coupon? coupon);
+
+    /// <summary>送料を計算する</summary>
+    decimal CalculateShippingFee(decimal subtotal);
 }
