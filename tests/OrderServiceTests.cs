@@ -268,4 +268,46 @@ public class OrderServiceTests
         Assert.Equal(600m, historyLine.LineTotal);             // 小計も不変
         Assert.Equal(created.TotalAmount, fetched.TotalAmount); // 税込合計も不変
     }
+
+    [Fact]
+    public async Task CreateAsync_saves_shippingfee_for_subtotal_under_5000()
+    {
+        using var db = SeededContext();
+        var service = CreateService(db);
+
+        var request = new CreateOrderRequest
+        {
+            Items = new()
+            {
+                new CreateOrderItemRequest { ProductId = 1, Quantity = 2 }, // ノート x2 = 600
+                new CreateOrderItemRequest { ProductId = 2, Quantity = 1 } // マグカップ x1 = 1200
+            }
+        };
+
+        var result = await service.CreateAsync(request);
+
+        Assert.Equal(500m, (await db.Orders.FindAsync(result.Id))!.ShippingFee); // DBに保存された送料
+        Assert.Equal(2480m, (await db.Orders.FindAsync(result.Id))!.TotalAmount); // DBに保存された合計金額
+    }
+
+    [Fact]
+    public async Task CreateAsync_saves_Shippingfee_when_subtotal_is_over_5000_before_coupon()
+    {
+        using var db = SeededContext();
+        var service = CreateService(db);
+
+        var request = new CreateOrderRequest
+        {
+            Items = new()
+            {
+                new CreateOrderItemRequest { ProductId = 1, Quantity = 17 } // ノート x17 = 5100
+            },
+            CouponCode = "SALE10" //  5100 - 510 = 4590
+        };
+
+        var result = await service.CreateAsync(request);
+
+        Assert.Equal(0m, (await db.Orders.FindAsync(result.Id))!.ShippingFee); // クーポン適用前の金額5000円以上 → 送料0円
+        Assert.Equal(5049m, (await db.Orders.FindAsync(result.Id))!.TotalAmount); // 4590 * 1.10 = 5049
+    }
 }
