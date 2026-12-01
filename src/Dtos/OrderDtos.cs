@@ -17,6 +17,7 @@ public record OrderItemDto(
 /// <param name="Id">注文 ID</param>
 /// <param name="Status">注文のステータス（Pending / Confirmed / Cancelled）</param>
 /// <param name="TotalAmount">確定時の税込合計</param>
+/// <param name="ShippingFee">確定時の送料</param>
 /// <param name="CouponCode">適用したクーポンコード（未適用なら null）</param>
 /// <param name="CreatedAt">注文作成日時</param>
 /// <param name="Items">注文明細の一覧</param>
@@ -24,6 +25,7 @@ public record OrderDto(
     int Id,
     string Status,
     decimal TotalAmount,
+    decimal ShippingFee,
     string? CouponCode,
     DateTime CreatedAt,
     IReadOnlyList<OrderItemDto> Items);

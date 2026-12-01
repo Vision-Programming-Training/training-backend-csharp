@@ -152,6 +152,7 @@ public class OrderService : IOrderService
             order.Id,
             order.Status.ToString(),
             order.TotalAmount,
+            order.ShippingFee,
             order.Coupon?.Code,
             order.CreatedAt,
             items);
