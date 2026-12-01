@@ -1,4 +1,6 @@
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using TrainingBackend.Data;
 using TrainingBackend.Dtos;
 using TrainingBackend.Entities;
@@ -309,5 +311,63 @@ public class OrderServiceTests
 
         Assert.Equal(0m, (await db.Orders.FindAsync(result.Id))!.ShippingFee); // クーポン適用前の金額5000円以上 → 送料0円
         Assert.Equal(5049m, (await db.Orders.FindAsync(result.Id))!.TotalAmount); // 4590 * 1.10 = 5049
+    }
+
+    [Fact]
+    public async Task Order_keeps_shippingfee_and_total_after_product_price_changes()
+    {
+        using var db = SeededContext();
+        var service = CreateService(db);
+
+        // ノート(\300)を10個注文して確定する
+        var created = await service.CreateAsync(new CreateOrderRequest
+        {
+            Items = new() { new CreateOrderItemRequest { ProductId = 1, Quantity = 10 } }
+        });
+
+        // 確定時点の値を確認
+        var orderedLine = created.Items.Single(i => i.ProductId == 1);
+        Assert.Equal(3000m, orderedLine.LineTotal);
+        Assert.Equal(500m, created.ShippingFee);
+        Assert.Equal(3800m, created.TotalAmount);
+
+        // あとから商品マスタの価格を値上げする(300円→600円)
+        var product = await db.Products.FindAsync(1);
+        product!.Price = 600m;
+        await db.SaveChangesAsync();
+
+        // 注文履歴を再取得.注文時点が維持されているか
+        var fetched = await service.GetByIdAsync(created.Id);
+        var historyLine = fetched.Items.Single(i => i.ProductId == 1);
+        Assert.Equal(300m, historyLine.UnitPrice);
+        Assert.Equal(3000m, historyLine.LineTotal);
+        Assert.Equal(500m, fetched.ShippingFee);
+        Assert.Equal(3800m, fetched.TotalAmount);
+    }
+
+    [Fact]
+    public async Task CancelAsync_keeps_shippingfee_and_total_unchanged()
+    {
+        using var db = SeededContext();
+        var service = CreateService(db);
+
+        var created = await service.CreateAsync(new CreateOrderRequest
+            {
+                 Items = new() { new CreateOrderItemRequest { ProductId = 1, Quantity = 2 } }
+            });
+
+        var originalShippingFee = created.ShippingFee;
+        var originalTotalAmount = created.TotalAmount;
+
+        // 注文をキャンセル
+        await service.CancelAsync(created.Id);
+
+        // 注文履歴を再取得
+        var fetched = await service.GetByIdAsync(created.Id);
+
+        // キャンセル後も送料と合計が変わらないか
+        Assert.Equal("Cancelled", fetched.Status);
+        Assert.Equal(originalShippingFee, fetched.ShippingFee);
+        Assert.Equal(originalTotalAmount, fetched.TotalAmount);
     }
 }
