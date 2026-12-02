@@ -1,4 +1,6 @@
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using TrainingBackend.Data;
 using TrainingBackend.Dtos;
 using TrainingBackend.Entities;
@@ -63,7 +65,7 @@ public class OrderServiceTests
         var result = await service.CreateAsync(request);
 
         Assert.Equal("Confirmed", result.Status);
-        Assert.Equal(1980m, result.TotalAmount); // 1800 * 1.10
+        Assert.Equal(2480m, result.TotalAmount); // 1800 * 1.10 + 送料 500
         Assert.Equal(2, result.Items.Count);
 
         // 在庫が引かれている
@@ -116,7 +118,7 @@ public class OrderServiceTests
         var result = await service.CreateAsync(request);
 
         Assert.Equal("WELCOME500", result.CouponCode);
-        Assert.Equal(770m, result.TotalAmount); // (1200 - 500) * 1.10
+        Assert.Equal(1270m, result.TotalAmount); // (1200 - 500) * 1.10 + 送料 500
     }
 
     [Fact]
@@ -267,5 +269,105 @@ public class OrderServiceTests
         Assert.Equal(300m, historyLine.UnitPrice);              // 現在価格 800 に引きずられない
         Assert.Equal(600m, historyLine.LineTotal);             // 小計も不変
         Assert.Equal(created.TotalAmount, fetched.TotalAmount); // 税込合計も不変
+    }
+
+    [Fact]
+    public async Task CreateAsync_saves_shippingfee_for_subtotal_under_5000()
+    {
+        using var db = SeededContext();
+        var service = CreateService(db);
+
+        var request = new CreateOrderRequest
+        {
+            Items = new()
+            {
+                new CreateOrderItemRequest { ProductId = 1, Quantity = 2 }, // ノート x2 = 600
+                new CreateOrderItemRequest { ProductId = 2, Quantity = 1 } // マグカップ x1 = 1200
+            }
+        };
+
+        var result = await service.CreateAsync(request);
+
+        Assert.Equal(500m, (await db.Orders.FindAsync(result.Id))!.ShippingFee); // DBに保存された送料
+        Assert.Equal(2480m, (await db.Orders.FindAsync(result.Id))!.TotalAmount); // DBに保存された合計金額
+    }
+
+    [Fact]
+    public async Task CreateAsync_saves_Shippingfee_when_subtotal_is_over_5000_before_coupon()
+    {
+        using var db = SeededContext();
+        var service = CreateService(db);
+
+        var request = new CreateOrderRequest
+        {
+            Items = new()
+            {
+                new CreateOrderItemRequest { ProductId = 1, Quantity = 17 } // ノート x17 = 5100
+            },
+            CouponCode = "SALE10" //  5100 - 510 = 4590
+        };
+
+        var result = await service.CreateAsync(request);
+
+        Assert.Equal(0m, (await db.Orders.FindAsync(result.Id))!.ShippingFee); // クーポン適用前の金額5000円以上 → 送料0円
+        Assert.Equal(5049m, (await db.Orders.FindAsync(result.Id))!.TotalAmount); // 4590 * 1.10 = 5049
+    }
+
+    [Fact]
+    public async Task Order_keeps_shippingfee_and_total_after_product_price_changes()
+    {
+        using var db = SeededContext();
+        var service = CreateService(db);
+
+        // ノート(\300)を10個注文して確定する
+        var created = await service.CreateAsync(new CreateOrderRequest
+        {
+            Items = new() { new CreateOrderItemRequest { ProductId = 1, Quantity = 10 } }
+        });
+
+        // 確定時点の値を確認
+        var orderedLine = created.Items.Single(i => i.ProductId == 1);
+        Assert.Equal(3000m, orderedLine.LineTotal);
+        Assert.Equal(500m, created.ShippingFee);
+        Assert.Equal(3800m, created.TotalAmount);
+
+        // あとから商品マスタの価格を値上げする(300円→600円)
+        var product = await db.Products.FindAsync(1);
+        product!.Price = 600m;
+        await db.SaveChangesAsync();
+
+        // 注文履歴を再取得.注文時点が維持されているか
+        var fetched = await service.GetByIdAsync(created.Id);
+        var historyLine = fetched.Items.Single(i => i.ProductId == 1);
+        Assert.Equal(300m, historyLine.UnitPrice);
+        Assert.Equal(3000m, historyLine.LineTotal);
+        Assert.Equal(500m, fetched.ShippingFee);
+        Assert.Equal(3800m, fetched.TotalAmount);
+    }
+
+    [Fact]
+    public async Task CancelAsync_keeps_shippingfee_and_total_unchanged()
+    {
+        using var db = SeededContext();
+        var service = CreateService(db);
+
+        var created = await service.CreateAsync(new CreateOrderRequest
+            {
+                 Items = new() { new CreateOrderItemRequest { ProductId = 1, Quantity = 2 } }
+            });
+
+        var originalShippingFee = created.ShippingFee;
+        var originalTotalAmount = created.TotalAmount;
+
+        // 注文をキャンセル
+        await service.CancelAsync(created.Id);
+
+        // 注文履歴を再取得
+        var fetched = await service.GetByIdAsync(created.Id);
+
+        // キャンセル後も送料と合計が変わらないか
+        Assert.Equal("Cancelled", fetched.Status);
+        Assert.Equal(originalShippingFee, fetched.ShippingFee);
+        Assert.Equal(originalTotalAmount, fetched.TotalAmount);
     }
 }

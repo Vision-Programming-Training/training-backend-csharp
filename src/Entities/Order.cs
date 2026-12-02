@@ -12,6 +12,9 @@ public class Order
     /// <summary>確定時の税込合計</summary>
     public decimal TotalAmount { get; set; }
 
+    /// <summary>送料</summary>
+    public decimal ShippingFee { get; set; }
+
     /// <summary>適用したクーポンの外部キー（未適用なら null）</summary>
     public int? CouponId { get; set; }
 

@@ -56,7 +56,8 @@ public static class SeedData
                 new OrderItem { ProductId = notebook.Id, Quantity = 2, UnitPrice = notebook.Price },
                 new OrderItem { ProductId = mug.Id, Quantity = 1, UnitPrice = mug.Price }
             },
-            TotalAmount = 1980m // (600 + 1200) * 1.10
+            TotalAmount = 1980m, // (600 + 1200) * 1.10
+            ShippingFee = 0m // 送料導入前のため 0
         };
 
         var orderB = new Order
@@ -69,7 +70,8 @@ public static class SeedData
                 new OrderItem { ProductId = tShirt.Id, Quantity = 1, UnitPrice = tShirt.Price },
                 new OrderItem { ProductId = pen.Id, Quantity = 3, UnitPrice = pen.Price }
             },
-            TotalAmount = 2695m // (2950 - 500) * 1.10
+            TotalAmount = 2695m, // (2950 - 500) * 1.10
+            ShippingFee = 0m // 送料導入前のため 0
         };
 
         var orderC = new Order
@@ -81,8 +83,9 @@ public static class SeedData
             {
                 new OrderItem { ProductId = toteBag.Id, Quantity = 1, UnitPrice = toteBag.Price }
             },
-            TotalAmount = 1782m // (1800 - 10%) * 1.10
-        };
+            TotalAmount = 1782m, // (1800 - 10%) * 1.10
+            ShippingFee = 0m // 送料導入前のため 0
+        }; 
 
         db.Orders.AddRange(orderA, orderB, orderC);
         db.SaveChanges();

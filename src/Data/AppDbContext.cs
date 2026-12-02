@@ -25,6 +25,10 @@ public class AppDbContext : DbContext
             .Property(o => o.TotalAmount)
             .HasColumnType("decimal(18,2)");
 
+        modelBuilder.Entity<Order>()
+            .Property(o => o.ShippingFee)
+            .HasColumnType("decimal(18,2)");
+
         modelBuilder.Entity<OrderItem>()
             .Property(i => i.UnitPrice)
             .HasColumnType("decimal(18,2)");

@@ -91,7 +91,10 @@ public class OrderService : IOrderService
             });
         }
 
-        order.TotalAmount = _pricingService.CalculateTotal(order.Items, coupon);
+        var subtotal = _pricingService.CalculateSubtotal(order.Items); // 税抜小計を計算
+
+        order.ShippingFee = _pricingService.CalculateShippingFee(subtotal); // 送料を計算
+        order.TotalAmount = _pricingService.CalculateTotal(order.Items, coupon); // 合計金額を計算(送料込み)
 
         await _orderRepository.AddAsync(order);
         await _orderRepository.SaveChangesAsync();
@@ -149,6 +152,7 @@ public class OrderService : IOrderService
             order.Id,
             order.Status.ToString(),
             order.TotalAmount,
+            order.ShippingFee,
             order.Coupon?.Code,
             order.CreatedAt,
             items);

@@ -50,7 +50,7 @@ public class PricingServiceTests
     {
         var items = Items((300m, 2), (1200m, 1)); // 小計 1800
 
-        Assert.Equal(1980m, _pricing.CalculateTotal(items, null)); // 1800 * 1.10
+        Assert.Equal(2480m, _pricing.CalculateTotal(items, null)); // 1800 * 1.10 + 送料 500
     }
 
     [Fact]
@@ -59,14 +59,44 @@ public class PricingServiceTests
         var items = Items((2500m, 1), (150m, 3)); // 小計 2950
         var coupon = new Coupon { DiscountType = DiscountType.FixedAmount, DiscountValue = 500m };
 
-        Assert.Equal(2695m, _pricing.CalculateTotal(items, coupon)); // (2950 - 500) * 1.10
+        Assert.Equal(3195m, _pricing.CalculateTotal(items, coupon)); // (2950 - 500) * 1.10　+ 送料 500
     }
 
     [Fact]
     public void CalculateTotal_rounds_to_whole_yen()
     {
-        var items = Items((105m, 1)); // 小計 105、税込 115.5 → 四捨五入で 116
+        var items = Items((105m, 1)); // 小計 105、税込 115.5 → 四捨五入で 116 + 送料 500
 
-        Assert.Equal(116m, _pricing.CalculateTotal(items, null));
+        Assert.Equal(616m, _pricing.CalculateTotal(items, null));
     }
+
+    [Fact]
+    public void CalculateShippingFee_returns_500_when_subtotal_is_4999()
+    {
+        Assert.Equal(500m, _pricing.CalculateShippingFee(4999m)); // 小計4999円の時は送料500円かかる
+    }
+
+    [Fact]
+    public void CaluculateShippingFee_returns_0_when_subtotal_is_5000()
+    {
+        Assert.Equal(0m, _pricing.CalculateShippingFee(5000m)); // 小計5000円の時は送料がかからない
+    }
+
+    [Fact]
+    public void CaluculateTotal_add_shipping_after_tax()
+    {
+        var items = Items((105m, 1)); // 小計 105、税込116 + 送料 500(送料は税の後に加算)
+
+        Assert.Equal(616m, _pricing.CalculateTotal(items, null));
+    }
+
+    [Fact]
+    public void CaliculateTotal_uses_subtotal_before_coupon_for_shipping()
+    {
+        var items = Items((5100m, 1));
+        var coupon = new Coupon { DiscountType = DiscountType.Percentage, DiscountValue = 10m };
+
+        Assert.Equal(5049, _pricing.CalculateTotal(items, coupon));
+    }
+
 }
