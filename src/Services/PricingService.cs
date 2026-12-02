@@ -12,11 +12,11 @@ public class PricingService : IPricingService
     /// <summary>消費税率（10%）</summary>
     public const decimal TaxRate = 0.10m;
 
-    /// <summary>送料 /// </summary>
-    public const decimal ShippingFee = 500m;
+    /// <summary>送料（500円）</summary>
+    private const decimal ShippingFee = 500m;
 
-    /// <summary>送料無料のしきい値/// </summary>
-    public const decimal FreeShippingThreshold = 5000m;
+    /// <summary>送料無料のしきい値（5000円）</summary>
+    private const decimal FreeShippingThreshold = 5000m;
 
     public decimal CalculateSubtotal(IEnumerable<OrderItem> items)
     {
