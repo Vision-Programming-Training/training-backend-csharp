@@ -27,7 +27,7 @@ public class AppDbContext : DbContext
 
         modelBuilder.Entity<Order>()
             .Property(o => o.ShippingFee)
-            .HasColumnType("decimal(18.2)");
+            .HasColumnType("decimal(18,2)");
 
         modelBuilder.Entity<OrderItem>()
             .Property(i => i.UnitPrice)

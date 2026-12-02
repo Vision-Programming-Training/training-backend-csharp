@@ -85,7 +85,7 @@ public class PricingServiceTests
     [Fact]
     public void CaluculateTotal_add_shipping_after_tax()
     {
-        var items = Items((105m, 1)); // 小計 105、税込106 + 送料 500(送料は税の後に加算)
+        var items = Items((105m, 1)); // 小計 105、税込116 + 送料 500(送料は税の後に加算)
 
         Assert.Equal(616m, _pricing.CalculateTotal(items, null));
     }
